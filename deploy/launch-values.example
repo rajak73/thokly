@@ -1,0 +1,54 @@
+# Thokly go-live form. Copy this file to launch-values.env, fill in every line, then check it:
+#   npm run preflight -- launch-values.env      (or: node scripts/launch-env.js check launch-values.env)
+# Write values as they are (no quotes needed). Do not use the characters  "  \  `  $  in any value.
+# To change a value later: edit this file on the server and run the setup again (docs/LAUNCH.md §4). This file is the
+# only place to change settings: the setup rewrites the server's settings file from it.
+
+# --- Your website -------------------------------------------------------------
+# The address people will type. Point the domain's DNS at your server first:
+# an A record for www (and one for the bare domain) with the server's IP address.
+SITE_DOMAIN=www.your-domain.in
+
+# --- Your company (printed on Thokly's invoices and the legal pages) ------------
+COMPANY_LEGAL_NAME=Your Company Private Limited
+COMPANY_GSTIN=
+COMPANY_ADDRESS=
+# The city whose courts handle disputes under the Terms (usually where the company is registered)
+COURT_CITY=
+
+# --- Where shops pay you (shown with a UPI QR code on every amount due) ---------
+PAY_UPI_ID=
+PAY_ACCOUNT_NAME=
+PAY_ACCOUNT_NUMBER=
+PAY_IFSC=
+
+# --- Support and grievance officer (shown on every page / required by the IT Rules)
+# Mobile numbers: 10 digits
+SUPPORT_WHATSAPP=
+SUPPORT_EMAIL=
+GRIEVANCE_NAME=
+GRIEVANCE_EMAIL=
+GRIEVANCE_PHONE=
+
+# --- Your first ops login (the setup prints its password once) -----------------
+ADMIN_EMAIL=
+ADMIN_NAME=
+# Optional: your mobile, to get ops alerts on WhatsApp once a WhatsApp relay is set up
+ADMIN_MOBILE=
+
+# --- Optional -------------------------------------------------------------------
+# Net 60 credit for shops: keep off until your lawyer has settled the credit structure
+NET60=off
+# Password-reset emails: a free resend.com account (verify your domain there), e.g.
+# RESEND_API_KEY=re_xxxxxxxx   and   EMAIL_FROM=Thokly <no-reply@your-domain.in>
+RESEND_API_KEY=
+EMAIL_FROM=
+# Or, instead of Resend: your own email relay's https address (it receives to, from, subject and text)
+EMAIL_WEBHOOK=
+# WhatsApp notifications through your provider's relay (https address); leave empty for now
+WHATSAPP_WEBHOOK=
+WHATSAPP_TOKEN=
+# Version of your Terms, recorded with every sign-up. When you change the Terms, put a new one here (e.g. 2027-01).
+TERMS_VERSION=2026-11
+# SAC code printed on Thokly's commission invoices (confirm it with your CA)
+COMMISSION_SAC=998599

@@ -1,0 +1,16 @@
+# Runtime data, backups and builds never go into git.
+node_modules/
+data/
+backups/
+release/
+snapshots/
+.claude/
+# The founder's filled-in go-live form and any env file hold secrets (deploy/*.example are the templates).
+launch-values.env
+deploy/launch-values
+*.env
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+.DS_Store

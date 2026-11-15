@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.13', '22']
+    env:
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Syntax check
+        run: for f in $(git ls-files '*.js' '*.mjs'); do node --check "$f"; done
+      - name: Shell check
+        run: for f in deploy/*.sh .github/ci/*.sh; do bash -n "$f"; done
+      - name: Tests
+        run: npm test
+      - name: Page snapshots (every screen renders)
+        run: npm run snapshots
+      - name: Release tarball has no data or secrets
+        run: npm run release
+
+  deploy:
+    name: Deploy rehearsal (Ubuntu 24.04)
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the release
+        run: npm run release
+      - name: Made-up go-live values
+        run: node .github/ci/values.mjs > "$RUNNER_TEMP/values.env"
+      - name: setup, repeat setup, update, backup, restore
+        run: |
+          cp .github/ci/deploy-test.sh "$RUNNER_TEMP/"
+          docker run --rm \
+            -v "$PWD/release:/rel:ro" \
+            -v "$RUNNER_TEMP/values.env:/ci/values.env:ro" \
+            -v "$RUNNER_TEMP/deploy-test.sh:/ci/deploy-test.sh:ro" \
+            ubuntu:24.04 bash /ci/deploy-test.sh

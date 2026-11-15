@@ -1,0 +1,26 @@
+# systemd unit: copy to /etc/systemd/system/thokly.service, then
+#   sudo systemctl daemon-reload && sudo systemctl enable --now thokly
+[Unit]
+Description=Thokly wholesale marketplace
+After=network.target
+
+[Service]
+Type=simple
+User=thokly
+Group=thokly
+WorkingDirectory=/opt/thokly
+EnvironmentFile=/etc/thokly.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning src/server.js
+Restart=always
+RestartSec=3
+# Exit code 78 = settings missing or invalid: do not restart-loop, fix /etc/thokly.env (journalctl -u thokly says what).
+RestartPreventExitStatus=78
+# Hardening: the app only writes its database, uploads and backups.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/thokly/data
+
+[Install]
+WantedBy=multi-user.target

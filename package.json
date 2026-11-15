@@ -1,0 +1,21 @@
+{
+  "name": "thokly",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Thokly: wholesale marketplace connecting independent Indian retailers with small brands (Net 60 terms, low minimums, free first-order returns).",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "demo": "THOKLY_DEMO=1 node --disable-warning=ExperimentalWarning scripts/seed.js && THOKLY_DEMO=1 node --disable-warning=ExperimentalWarning src/server.js",
+    "seed": "THOKLY_DEMO=1 node --disable-warning=ExperimentalWarning scripts/seed.js",
+    "create-admin": "node --disable-warning=ExperimentalWarning scripts/create-admin.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "snapshots": "node --disable-warning=ExperimentalWarning scripts/snapshots.js",
+    "backup": "node --disable-warning=ExperimentalWarning scripts/backup.js",
+    "preflight": "node --disable-warning=ExperimentalWarning scripts/launch-env.js check",
+    "release": "node --disable-warning=ExperimentalWarning scripts/release.js"
+  }
+}

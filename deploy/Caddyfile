@@ -1,0 +1,14 @@
+# Caddy gets and renews the HTTPS certificate automatically. Copy to /etc/caddy/Caddyfile, put your domain in,
+# and reload Caddy. One canonical host (www) keeps logins in one place; the bare domain redirects to it.
+your-domain.in {
+	redir https://www.your-domain.in{uri} permanent
+}
+
+www.your-domain.in {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+	# Uploads are capped by the app (3 MB for product photos, 13 MB for problem-report photos).
+	request_body {
+		max_size 14MB
+	}
+}
