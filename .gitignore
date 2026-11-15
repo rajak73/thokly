@@ -14,3 +14,7 @@ deploy/launch-values
 *.db-shm
 *.db-journal
 .DS_Store
+*.partial
+.env
+.env.*
+*.log

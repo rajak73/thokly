@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Thokly: wholesale marketplace connecting independent Indian retailers with small brands (Net 60 terms, low minimums, free first-order returns).",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.16"
   },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/server.js",

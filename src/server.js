@@ -213,6 +213,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     startServer();
   } catch (e) {
     console.error(e.message);
-    process.exit(1);
+    process.exit(e.code === 'THOKLY_OLD_NODE' ? 78 : 1); // 78: the systemd unit does not restart-loop on a setup problem
   }
 }

@@ -54,7 +54,7 @@ apt-get install -y -qq ca-certificates curl gnupg tar tzdata cron >/dev/null
 if [ "$TEST_MODE" != 1 ] && command -v timedatectl >/dev/null; then timedatectl set-timezone Asia/Kolkata; else ln -sf /usr/share/zoneinfo/Asia/Kolkata /etc/localtime; echo Asia/Kolkata >/etc/timezone; fi
 
 say "2/9 Node.js 22"
-node_ok() { [ -x "$NODE" ] && "$NODE" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)'; }
+node_ok() { [ -x "$NODE" ] && "$NODE" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=16)?0:1)'; }
 if ! node_ok; then
   NS_SCRIPT="$(mktemp)"
   curl -fsSL --retry 3 https://deb.nodesource.com/setup_22.x -o "$NS_SCRIPT" \
@@ -70,7 +70,7 @@ if ! node_ok; then
   esac
   apt-get install -y -qq nodejs >/dev/null
 fi
-node_ok || fail "Node.js 22.13 or newer could not be installed at $NODE (found $("$NODE" -v 2>/dev/null || echo none)). Run the setup again; if it repeats, check the server's internet connection and clock (timedatectl)."
+node_ok || fail "Node.js 22.16 or newer could not be installed at $NODE (found $("$NODE" -v 2>/dev/null || echo none)). Run the setup again; if it repeats, check the server's internet connection and clock (timedatectl)."
 echo "Node $("$NODE" -v)"
 
 say "3/9 Checking your go-live values"

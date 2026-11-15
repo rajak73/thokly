@@ -2,6 +2,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+/** The oldest Node 22 whose built-in SQLite has fts5 (product search); package.json engines and deploy/setup.sh match. */
+export const NODE_MIN = '22.16';
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
@@ -457,6 +460,14 @@ function migrate(db) {
   ]) db.exec(sql);
   // Full-text search over products (+ brand name), kept in sync by triggers.
   const hasFts = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'products_fts'").get();
+  try {
+    db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS temp.fts_probe USING fts5(x); DROP TABLE temp.fts_probe");
+  } catch (e) {
+    if (!/no such module: fts5/i.test(String(e?.message))) throw e;
+    const err = new Error(`Thokly needs Node.js ${NODE_MIN} or newer: this Node (${process.version}) has no SQLite full-text search (fts5). Install the current Node 22 (docs/LAUNCH.md).`);
+    err.code = 'THOKLY_OLD_NODE';
+    throw err;
+  }
   db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS products_fts USING fts5(name, description, sku, brand_name, tokenize = 'unicode61 remove_diacritics 2');
     CREATE TRIGGER IF NOT EXISTS products_fts_ai AFTER INSERT ON products BEGIN
       INSERT INTO products_fts(rowid, name, description, sku, brand_name) VALUES (new.id, new.name, new.description, new.sku, (SELECT name FROM brands WHERE id = new.brand_id));

@@ -8,7 +8,7 @@ Product spec: [docs/PRODUCT.md](docs/PRODUCT.md)
 
 ## Run it
 
-Requires Node.js 22.13+ (tested on 22.23). There are **no npm dependencies**: it uses only Node's built-in `http`, `node:sqlite`, `crypto` and `node:test`.
+Requires Node.js 22.16+ (tested on 22.16 and 22.23; 22.16 is the first Node 22 whose built-in SQLite has the full-text search that product search uses). There are **no npm dependencies**: it uses only Node's built-in `http`, `node:sqlite`, `crypto` and `node:test`.
 
 ```bash
 npm run demo     # seeds data/demo.db with demo data and starts in DEMO mode (payments simulated)

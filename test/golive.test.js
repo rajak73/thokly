@@ -201,3 +201,15 @@ test('the optional form keys reach the settings, and a mistyped SAC code or term
   assert.match(bad, /COMMISSION_SAC "12"/);
   assert.match(bad, /TERMS_VERSION "next year"/);
 });
+
+test('the Node minimum (first Node 22 with SQLite fts5) is the same in package.json, deploy/setup.sh and the app', async () => {
+  const { NODE_MIN } = await import('../src/db.js');
+  const [maj, min] = NODE_MIN.split('.').map(Number);
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.engines.node, `>=${NODE_MIN}`);
+  const setup = readFileSync(new URL('../deploy/setup.sh', import.meta.url), 'utf8');
+  assert.ok(setup.includes(`a>${maj}||(a===${maj}&&b>=${min})`), 'setup.sh node_ok uses the same minimum');
+  assert.ok(setup.includes(`Node.js ${NODE_MIN} or newer`));
+  const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.ok(ci.includes(`'${NODE_MIN}'`), 'CI tests the minimum version');
+});

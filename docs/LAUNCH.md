@@ -42,7 +42,7 @@ The app is built and tested. This page lists what only you can provide, how to p
 
 **What you need:**
 - A small Linux VPS (1 vCPU, 1–2 GB RAM, Ubuntu 24.04) in an Indian region.
-- Node.js 22.13 or newer (tested on 22.23). Ubuntu's own `nodejs` package is too old: install Node 22 from the NodeSource repository, which puts it at `/usr/bin/node` as the service expects.
+- Node.js 22.16 or newer (tested on 22.16 and 22.23; older Node 22 releases lack the SQLite full-text search Thokly needs, and Thokly refuses to start on them). Ubuntu's own `nodejs` package is too old: install Node 22 from the NodeSource repository, which puts it at `/usr/bin/node` as the service expects.
 - Caddy for HTTPS.
 - A domain (and `www.` subdomain) pointing at the server.
 
