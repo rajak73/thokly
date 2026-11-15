@@ -68,7 +68,7 @@ jobs:
             "ubuntu:${{ matrix.ubuntu }}" bash /ci/deploy-test.sh
       - name: Keep the tested release (download it from this run's page)
         if: matrix.ubuntu == '24.04' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: thokly-release
           path: release/thokly-*.tar.gz
