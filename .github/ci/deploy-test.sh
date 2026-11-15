@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI only: rehearse GO-LIVE.md on a fresh Ubuntu 24.04 container (no systemd, so THOKLY_SETUP_TEST=1):
+# CI only: rehearse GO-LIVE.md on a fresh Ubuntu 22.04 or 24.04 container (no systemd, so THOKLY_SETUP_TEST=1):
 # first setup, a repeat setup, a good update, a backup as the app user, and a restore.
 set -euo pipefail
 export THOKLY_SETUP_TEST=1 DEBIAN_FRONTEND=noninteractive
