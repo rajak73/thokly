@@ -40,7 +40,7 @@ Environment variables:
 |---|---|
 | `PORT`, `HOST` | Listen address (default `127.0.0.1:3000`) |
 | `THOKLY_DB`, `THOKLY_UPLOADS` | SQLite file and product-photo folder |
-| `PUBLIC_URL` | Canonical URL (invite links, WhatsApp links, Origin checks). An `https://` URL also turns on Secure/`__Host-` cookies and HSTS |
+| `PUBLIC_URL` | Canonical URL (invite, password-reset and WhatsApp links, Origin checks; links are never built from the request's Host header). An `https://` URL also turns on Secure/`__Host-` cookies and HSTS |
 | `TRUST_PROXY=1` | Behind a reverse proxy: use X-Forwarded-For/Host |
 | `THOKLY_DEMO=1` | Demo mode: demo logins on the landing page, simulated payments |
 | `THOKLY_SIMULATE_PAYMENTS=0/1` | Override payment simulation |
@@ -53,6 +53,7 @@ Environment variables:
 | `THOKLY_TERMS_VERSION` | Terms version recorded with each sign-up; change it when the Terms change (on a server set up with `deploy/setup.sh`: `TERMS_VERSION` in `launch-values.env`, then run the setup again) |
 | `THOKLY_BACKUP_DIR` | Where `npm run backup` writes (default `data/backups`) |
 | `THOKLY_EMAIL_PROVIDER` (`off`/`resend`/`webhook`), `THOKLY_EMAIL_KEY`, `THOKLY_EMAIL_FROM`, `THOKLY_EMAIL_WEBHOOK` | Self-service password-reset emails |
+| `THOKLY_SECRET` | Optional. Pins the "known device" login cookie secret so restarts don't reset it (random per process when unset). Generate with `openssl rand -base64 32` |
 | `THOKLY_ALLOW_INCOMPLETE_CONFIG=1` | Start without the full production settings (private trials only) |
 
 ## What's inside
