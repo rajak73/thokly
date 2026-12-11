@@ -1,5 +1,6 @@
 import http from 'node:http';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, createReadStream, fstat } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { join, extname } from 'node:path';
 import { config, productionConfigProblems } from './config.js';
@@ -30,6 +31,31 @@ function sendPlain(res, status, text) {
   }
   res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
   res.end(text);
+}
+
+/** Stream a file response (uploaded images) without blocking the event loop on a disk read. */
+function sendFile(req, res, out, headers) {
+  const stream = createReadStream(out.file);
+  stream.once('error', (e) => {
+    if (!res.headersSent) sendPlain(res, e.code === 'ENOENT' ? 404 : 500, e.code === 'ENOENT' ? 'Not found.' : 'Something went wrong. Please try again.');
+    else res.destroy();
+  });
+  stream.once('open', (fd) => {
+    fstat(fd, (err, st) => {
+      if (err) {
+        stream.destroy();
+        sendPlain(res, 500, 'Something went wrong. Please try again.');
+        return;
+      }
+      res.writeHead(out.status, { ...headers, 'Content-Length': String(st.size) });
+      if (req.method === 'HEAD') {
+        stream.destroy();
+        res.end();
+        return;
+      }
+      pipeline(stream, res, () => {});
+    });
+  });
 }
 
 /** A small friendly HTML page for a rejected (too-large) upload, with a back link and the limit. */
@@ -121,6 +147,10 @@ export function createServer(handle) {
           const out = handle({ method: req.method, url, headers: req.headers, body: Buffer.concat(chunks), ip: clientIp(req) });
           const headers = { ...out.headers };
           if (out.cookies.length) headers['Set-Cookie'] = out.cookies;
+          if (out.file) {
+            sendFile(req, res, out, headers);
+            return;
+          }
           res.writeHead(out.status, headers);
           res.end(req.method === 'HEAD' ? undefined : out.body);
         } catch (e) {

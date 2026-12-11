@@ -1,8 +1,8 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { config, isCategory, RULES } from './config.js';
 import { parseMultipart, MultipartError } from './lib/multipart.js';
-import { TokenBucket } from './lib/ratelimit.js';
+import { TokenBucket, rateKey } from './lib/ratelimit.js';
 import { html } from './lib/html.js';
 import { inr, toPaise } from './lib/money.js';
 import { clock, fmtDate, istDateInput } from './lib/dates.js';
@@ -209,7 +209,7 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
   // Global ceiling on scrypt work for the whole server (~10/sec sustained, short bursts absorbed): scrypt runs on the
   // single event loop, so a flood of parallel logins from many IPs must not be able to peg the CPU.
   const hashBudget = new TokenBucket({ capacity: 60, refillPerSec: 10 });
-  const tooFast = (ctx) => !hashBudget.take('global') || !hashLimiter.take(ctx.req.ip || 'unknown');
+  const tooFast = (ctx) => !hashBudget.take('global') || !hashLimiter.take(rateKey(ctx.req.ip));
   const slowDown = (ctx, title, view) => page(ctx, title, view, 429);
 
   function setFlash(ctx, type, text, form = null) {
@@ -250,7 +250,9 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
       return fallback;
     }
   }
-  const origin = (ctx) => publicUrl || `http://${ctx.req.headers.host || `localhost:${config.port}`}`;
+  // Links that leave the site (password resets, brand share links) are built from PUBLIC_URL only,
+  // never from the request Host header, which the client controls (reset-link poisoning).
+  const origin = () => (publicUrl || `http://localhost:${config.port}`).replace(/\/+$/, '');
   const retailerOf = (ctx) => ctx.user.retailer;
   const brandOf = (ctx) => ctx.user.brand;
 
@@ -274,7 +276,8 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
     const file = join(config.uploadsDir, name);
     if (!existsSync(file)) throw notFound('Image');
     const type = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[name.split('.').pop()];
-    return { status: 200, headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400, immutable', 'Content-Security-Policy': "default-src 'none'" }, body: readFileSync(file) };
+    // `file` is streamed by the HTTP server (no blocking read on the request path).
+    return { status: 200, headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400, immutable', 'Content-Security-Policy': "default-src 'none'" }, file };
   });
 
   route('GET', '/login', ANY, (ctx) => {
@@ -608,7 +611,7 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
     const file = name ? privateImagePath(name) : null;
     if (!file || !existsSync(file)) throw notFound('Photo');
     const type = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[name.split('.').pop()];
-    return { status: 200, headers: { 'Content-Type': type, 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "default-src 'none'" }, body: readFileSync(file) };
+    return { status: 200, headers: { 'Content-Type': type, 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "default-src 'none'" }, file };
   });
   route('GET', '/invoices/print', LOGGED, (ctx) => {
     const month = monthParam(ctx) || istDateInput(clock.now()).slice(0, 7);
@@ -1227,7 +1230,8 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
 
   function finalize(ctx, res) {
     const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...(res.headers || {}) };
-    return { status: res.status || 200, headers, cookies: ctx.setCookies || [], body: res.body ?? '' };
+    // A response may name a file on disk instead of a body; the HTTP server streams it.
+    return { status: res.status || 200, headers, cookies: ctx.setCookies || [], body: res.body ?? '', ...(res.file ? { file: res.file } : {}) };
   }
 
   // Lets the HTTP server allow the large problem-photo limit only for a real, unexpired session (looked up in the DB
