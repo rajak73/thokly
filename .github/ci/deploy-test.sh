@@ -5,6 +5,13 @@ set -euo pipefail
 export THOKLY_SETUP_TEST=1 DEBIAN_FRONTEND=noninteractive
 step() { printf '\n\033[1m### %s\033[0m\n' "$*"; }
 health() { curl -fsS --max-time 5 http://127.0.0.1:3000/healthz; echo; }
+# Fetch a page in full, then look for the text. Not `curl | grep -q`: grep -q quits at the first match, and if curl
+# still has bytes to write it fails with exit 23 (write error), which pipefail turns into a failed rehearsal.
+page_has() {
+  local body
+  body="$(curl -fsS --max-time 10 "http://127.0.0.1:3000$1")" || { echo "GET $1 failed"; return 1; }
+  grep -qF -- "$2" <<<"$body" || { echo "GET $1 does not contain: $2"; return 1; }
+}
 
 apt-get update -qq && apt-get install -y -qq ca-certificates curl tar >/dev/null
 cp /ci/values.env ~/launch-values.env
@@ -16,8 +23,8 @@ step "first setup"
 bash deploy/setup.sh ~/launch-values.env | tee /tmp/setup1.log
 grep -q 'Keep this password safe' /tmp/setup1.log
 health
-curl -fsS http://127.0.0.1:3000/ | grep -q 'Thokly'
-curl -fsS http://127.0.0.1:3000/legal/terms | grep -q 'Thokly Commerce Private Limited'
+page_has / 'Thokly'
+page_has /legal/terms 'Thokly Commerce Private Limited'
 [ "$(stat -c %U /opt/thokly/data/thokly.db)" = thokly ]
 [ "$(stat -c %a /etc/thokly.env)" = 600 ]
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
@@ -34,7 +41,7 @@ health
 
 step "backup as the app user, then restore it"
 (cd /opt/thokly && runuser -u thokly -- env THOKLY_DB=/opt/thokly/data/thokly.db node --disable-warning=ExperimentalWarning scripts/backup.js)
-B="$(ls -t /opt/thokly/data/backups/ | grep -v partial | head -1)"
+B="$(ls -t /opt/thokly/data/backups/ | grep -v partial | sed -n 1p)" # sed reads all input (head -1 could SIGPIPE grep)
 [ -n "$B" ]
 bash /opt/thokly/deploy/restore.sh "$B" </dev/null | tee /tmp/restore.log
 health

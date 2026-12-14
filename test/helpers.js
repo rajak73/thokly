@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { openDb } from '../src/db.js';
 import { config } from '../src/config.js';
 
@@ -113,6 +114,7 @@ export function client(app, { host = 'localhost:3000', ip = '10.0.0.1' } = {}) {
       const headers = { host, cookie, ...extraHeaders };
       if (form && !headers['content-type']) headers['content-type'] = 'application/x-www-form-urlencoded';
       const res = app({ method, url, headers, body: form ? new URLSearchParams(form).toString() : '', ip });
+      if (res.file) res.body = readFileSync(res.file); // the HTTP server streams file responses; read it here
       for (const s of res.cookies) {
         const [kv] = s.split(';');
         const i = kv.indexOf('=');
