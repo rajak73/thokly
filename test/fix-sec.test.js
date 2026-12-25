@@ -222,7 +222,7 @@ test('an unverified shop can hold at most 2 unpaid Pay-now checkouts and ₹50,0
   d.post('/checkout', { terms: 'upfront' }, { csrfFrom: '/cart' });
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders o JOIN retailers r ON r.id = o.retailer_id WHERE r.udyam = 'UDYAM-MH-26-0666666'").get().n, 0);
   assert.match(d.get('/cart').body, /at most ₹50,000/);
-  // a verified shop is not capped
+  // a verified shop has no value cap
   const v = makeRetailer(db, admin);
   const vc = client(app, { ip: '10.30.0.3' });
   vc.login(v.email);
