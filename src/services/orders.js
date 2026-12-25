@@ -158,7 +158,7 @@ export function checkout(db, retailerId, { terms, note, expectedTotal = null }) 
       audit(db, retailer.user_id, 'place', 'order', orderId, { terms, total: priced.total });
       orderIds.push(orderId);
     }
-    return { ref, orderIds, total: grandTotal, leftInCart: cart.groups.length - ready.length };
+    return { ref, orderIds, total: grandTotal, leftInCart: cart.groups.length - ready.length, held: Boolean(hold) };
   });
 }
 

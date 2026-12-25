@@ -495,7 +495,9 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
     const unpaid = ctx.form.terms === 'upfront' && !config.simulatePayments;
     const next = unpaid
       ? ` Pay ${inr(res.total)} to Thokly by UPI or bank transfer${n === 1 ? '' : ' in one payment for all of them'} (details on ${n === 1 ? 'the order' : 'each order'}); the brand${n === 1 ? ' gets' : 's get'} the order once we confirm it.`
-      : ' Brands have been notified.';
+      : res.held
+        ? ` ${n === 1 ? 'It is' : 'They are'} on hold until we verify your shop (usually within a working day), then go to the brand${n === 1 ? '' : 's'}.`
+        : ' Brands have been notified.';
     const msg = `${n} order${n === 1 ? '' : 's'} placed (${inr(res.total)}).${next}${res.leftInCart ? ` ${res.leftInCart} brand${res.leftInCart === 1 ? ' is' : 's are'} still in your cart below the minimum.` : ''}`;
     return ok(ctx, n === 1 ? `/orders/${res.orderIds[0]}` : '/orders', msg);
   });
