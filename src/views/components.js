@@ -120,7 +120,22 @@ export function marginBadge(bp) {
   return html`<span class="badge ${cls}" title="Retailer margin at MRP">${pct(Math.round(bp / 100) * 100)} margin</span>`;
 }
 
-export function productCard(p, { showBrand = true, publicView = false } = {}) {
+/** Quantity in whole case packs, up to the stock (public/app.js wires up − and +). */
+export function packStepper(p, units = p.case_pack, label = 'Quantity (units)') {
+  const max = Math.floor(p.stock / p.case_pack) * p.case_pack;
+  const value = Math.min(max, Math.max(p.case_pack, Math.round(units / p.case_pack) * p.case_pack));
+  return html`<div class="qty" data-step="${p.case_pack}" data-max="${max}">
+    <button type="button" data-delta="-1" aria-label="Fewer">−</button>
+    <input type="number" name="qty" value="${value}" min="${p.case_pack}" step="${p.case_pack}" max="${max}" aria-label="${label}">
+    <button type="button" data-delta="1" aria-label="More">+</button>
+  </div>`;
+}
+
+/**
+ * Product tile. With a shop's ctx it also adds to the cart in one tap and shows what is already there; the add
+ * comes back to `#${at}-${p.id}`, so give each section on a page its own `at`.
+ */
+export function productCard(p, { ctx = null, showBrand = true, publicView = false, at = 'p' } = {}) {
   const out = p.stock < p.case_pack;
   if (publicView) {
     return html`<article class="pcard">
@@ -133,7 +148,10 @@ export function productCard(p, { showBrand = true, publicView = false } = {}) {
     </div>
   </article>`;
   }
-  return html`<article class="pcard">
+  const shop = ctx?.user?.retailer;
+  const buyable = shop && !out && shop.kyc_status !== 'rejected' && !(p.brand_scheme === 'composition' && p.brand_state !== shop.state_code);
+  const inCart = ctx?.cart?.get(p.id);
+  return html`<article class="pcard" id="${at}-${p.id}">
     <a class="art" href="/products/${p.id}" tabindex="-1" aria-hidden="true">${productVisual(p)}</a>
     <div class="body">
       ${showBrand ? html`<a class="brandname" href="/brands/${p.brand_slug}">${p.brand_name}</a>` : ''}
@@ -144,6 +162,16 @@ export function productCard(p, { showBrand = true, publicView = false } = {}) {
         ${p.case_pack > 1 ? html`<span class="badge b-gray">Pack of ${p.case_pack}</span>` : ''}
         ${out ? html`<span class="badge b-red">Out of stock</span>` : ''}
       </div>
+      ${
+        buyable
+          ? html`<form method="post" action="/cart/add" class="quickadd">
+        ${csrf(ctx)}<input type="hidden" name="product_id" value="${p.id}"><input type="hidden" name="at" value="${at}-${p.id}">
+        ${packStepper(p, p.case_pack, `Quantity of ${p.name} (units)`)}
+        <button class="btn btn-primary btn-sm" type="submit" aria-label="Add ${p.name} to cart">Add</button>
+      </form>`
+          : ''
+      }
+      ${inCart ? html`<a class="incart" href="/cart">${icon('check', { size: 13 })} ${inCart} in cart</a>` : ''}
     </div>
   </article>`;
 }

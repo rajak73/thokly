@@ -38,7 +38,7 @@ import {
   liveStates,
   cached,
   trendingInCity, privateImagePath } from './services/catalog.js';
-import { addToCart, setCartQty, removeFromCart, getCart, cartCount } from './services/cart.js';
+import { addToCart, setCartQty, removeFromCart, getCart, cartQtys } from './services/cart.js';
 import {
   checkout,
   acceptOrder,
@@ -457,7 +457,7 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
     const p = getProductForRetail(db, id);
     if (!ctx.user) return page(ctx, p.name, rv.productPublicPage(ctx, { p }));
     const r = ctx.user.role === 'retailer' ? retailerOf(ctx) : null;
-    const inCart = r ? db.prepare('SELECT qty FROM cart_items WHERE retailer_id = ? AND product_id = ?').get(r.id, p.id)?.qty || 0 : 0;
+    const inCart = ctx.cart?.get(p.id) || 0;
     const more = listProducts(db, { ...parseFilters(new URLSearchParams()), sort: 'popular' }, { brandId: p.brand_id, perPage: 5 }).rows.filter((x) => x.id !== p.id).slice(0, 4);
     return page(
       ctx,
@@ -469,7 +469,9 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
   // ---------- retailer: cart & checkout ----------
   route('POST', '/cart/add', R, (ctx) => {
     const { product, qty } = addToCart(db, retailerOf(ctx).id, ctx.form.product_id, ctx.form.qty);
-    return redirect(ctx, back(ctx, '/cart'), ['ok', `Added to cart: ${product.name} (${qty} units total).`]);
+    // Quick add on a product card goes back to that card, not the top of a long page.
+    const card = /^[a-z]+-\d+$/.test(ctx.form.at || '') ? `#${ctx.form.at}` : '';
+    return redirect(ctx, back(ctx, '/cart') + card, ['ok', `Added to cart: ${product.name} (${qty} units total).`]);
   });
   route('POST', '/cart/update', R, (ctx) => {
     setCartQty(db, retailerOf(ctx).id, ctx.form.product_id, ctx.form.qty);
@@ -485,7 +487,7 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
   });
   route('POST', '/checkout', R, (ctx) => {
     const r0 = retailerOf(ctx);
-    if (!cartCount(db, r0.id)) {
+    if (!ctx.cartCount) {
       const recent = db.prepare('SELECT id FROM orders WHERE retailer_id = ? AND placed_at >= ? ORDER BY id DESC LIMIT 1').get(r0.id, new Date(clock.now().getTime() - 120_000).toISOString());
       if (recent) return redirect(ctx, '/orders', ['info', 'Your order was placed. Here are your orders.']);
     }
@@ -1200,7 +1202,10 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
 
       if (ctx.user) {
         ctx.unread = unreadCount(db, ctx.user.id);
-        if (ctx.user.role === 'retailer') ctx.cartCount = cartCount(db, ctx.user.retailer.id);
+        if (ctx.user.role === 'retailer') {
+          ctx.cart = cartQtys(db, ctx.user.retailer.id);
+          ctx.cartCount = ctx.cart.size;
+        }
       }
 
       const res = match.route.handler(ctx, match.params);

@@ -14,6 +14,9 @@ import { tx } from '../db.js';
 const MARGIN_SQL = `CAST(ROUND((p.mrp_paise - (p.wholesale_paise + ROUND(p.wholesale_paise * p.gst_rate_bp / 10000.0))) * 10000.0 / p.mrp_paise) AS INTEGER)`;
 // Units ordered: a counter maintained inside the order transactions (a correlated SUM was minutes slow at scale).
 const SOLD_SQL = 'p.sold_qty';
+// What a product card needs (views/components.js productCard).
+const CARD_SQL = `p.*, b.name AS brand_name, b.slug AS brand_slug, b.min_order_paise, b.state_code AS brand_state, b.lead_time_days, b.gst_scheme AS brand_scheme,
+              ${MARGIN_SQL} AS margin_bp`;
 
 const SORTS = {
   popular: `p.sold_qty DESC, p.created_at DESC`,
@@ -142,8 +145,7 @@ function listProductsWith(db, f, { retailer = null, brandId = null, perPage = 24
   const offset = (f.page - 1) * perPage;
   const rows = db
     .prepare(
-      `SELECT p.*, b.name AS brand_name, b.slug AS brand_slug, b.min_order_paise, b.state_code AS brand_state, b.lead_time_days,
-              ${MARGIN_SQL} AS margin_bp, ${SOLD_SQL} AS sold
+      `SELECT ${CARD_SQL}, ${SOLD_SQL} AS sold
        FROM products p JOIN brands b ON b.id = p.brand_id
        WHERE ${whereSql}
        ORDER BY ${SORTS[f.sort]}
@@ -189,10 +191,9 @@ export function getBrandBySlug(db, slug) {
 export function getProductForRetail(db, id) {
   const p = db
     .prepare(
-      `SELECT p.*, b.name AS brand_name, b.slug AS brand_slug, b.min_order_paise, b.state_code AS brand_state, b.lead_time_days,
-              b.tagline AS brand_tagline, b.shipping_fee_paise, b.free_shipping_above_paise, b.fssai AS brand_fssai, b.gst_scheme AS brand_scheme,
+      `SELECT ${CARD_SQL}, b.tagline AS brand_tagline, b.shipping_fee_paise, b.free_shipping_above_paise, b.fssai AS brand_fssai,
               b.legal_name AS brand_legal_name, b.gstin AS brand_gstin, b.pickup_address AS brand_address, b.pickup_pincode AS brand_pincode, b.city AS brand_city,
-              ${MARGIN_SQL} AS margin_bp, ${SOLD_SQL} AS sold
+              ${SOLD_SQL} AS sold
        FROM products p JOIN brands b ON b.id = p.brand_id
        WHERE p.id = ? AND p.active = 1 AND b.status = 'approved'`,
     )
@@ -390,8 +391,7 @@ export function categoryCounts(db) {
 export function trendingInCity(db, city, limit = 4) {
   return db
     .prepare(
-      `SELECT p.*, b.name AS brand_name, b.slug AS brand_slug, b.min_order_paise, b.state_code AS brand_state, b.lead_time_days,
-              ${MARGIN_SQL} AS margin_bp, SUM(oi.qty) AS sold
+      `SELECT ${CARD_SQL}, SUM(oi.qty) AS sold
        FROM order_items oi
        JOIN orders o ON o.id = oi.order_id
        JOIN retailers r ON r.id = o.retailer_id
