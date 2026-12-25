@@ -2,11 +2,12 @@
 // free-return form follows the server's live first-order rule, and every shop's unpaid Pay-now checkouts are capped.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { config } from '../src/config.js';
+import { config, RULES } from '../src/config.js';
 import { clock } from '../src/lib/dates.js';
 import { freshDb, makeAdmin, makeBrand, makeProduct, makeRetailer, client, appFor } from './helpers.js';
 import { addToCart } from '../src/services/cart.js';
 import { checkout, cancelOrder, acceptOrder, shipOrder, markDelivered } from '../src/services/orders.js';
+import { runDailyJobs } from '../src/services/admin.js';
 
 let db, app, admin;
 beforeEach(() => {
@@ -16,7 +17,10 @@ beforeEach(() => {
   app = appFor(db);
   admin = makeAdmin(db);
 });
-afterEach(() => clock.set(null));
+afterEach(() => {
+  clock.set(null);
+  config.simulatePayments = true;
+});
 
 test('a Net 60 checkout held for shop verification says so instead of "Brands have been notified"', () => {
   const brand = makeBrand(db, admin, { min: 1000 });
@@ -53,4 +57,22 @@ test('the free-return form shows on an order that became the first live one afte
   const item = db.prepare('SELECT id FROM order_items WHERE order_id = ?').get(second);
   assert.equal(c.post(`/orders/${second}/return`, { [`qty_${item.id}`]: '2', reason: 'Did not sell in my store' }, { csrfFrom: `/orders/${second}` }).status, 303);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM returns WHERE order_id = ?').get(second).n, 1);
+});
+
+test('a verified shop may keep only a few unpaid Pay-now checkouts open; lapsed ones release stock and the slot', () => {
+  config.simulatePayments = false;
+  const brand = makeBrand(db, admin, { min: 1000 });
+  const p = makeProduct(db, brand, { wholesale: 500, mrp: 1500, stock: 100 });
+  const shop = makeRetailer(db, admin);
+  const payNow = () => {
+    addToCart(db, shop.retailer.id, p.id, 4);
+    return checkout(db, shop.retailer.id, { terms: 'upfront' });
+  };
+  for (let i = 0; i < RULES.unpaidCheckouts; i++) payNow();
+  assert.throws(payNow, /You already have 5 unpaid Pay-now checkouts\. Pay or cancel your earlier unpaid order first\.$/);
+  assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(p.id).stock, 100 - 4 * RULES.unpaidCheckouts);
+  clock.advanceDays(2.1);
+  assert.equal(runDailyJobs(db).unpaidCancelled, RULES.unpaidCheckouts);
+  assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(p.id).stock, 100);
+  assert.equal(checkout(db, shop.retailer.id, { terms: 'upfront' }).orderIds.length, 1, 'the cart line kept from the refused checkout goes through');
 });
