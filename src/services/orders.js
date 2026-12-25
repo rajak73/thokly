@@ -43,16 +43,17 @@ export function checkout(db, retailerId, { terms, note, expectedTotal = null }) 
       throw new AppError(`Prices or stock changed since you opened your cart. The new total is ${inr(grandTotal)}. Please review your cart and place the order again.`);
     }
 
-    // A shop that is not yet KYC-approved may keep only a little unpaid Pay-now stock reserved at once, so one free
-    // account cannot lock up a brand's whole inventory: at most 2 unpaid checkouts, and at most ₹50,000 unpaid in total.
-    if (terms === 'upfront' && !config.simulatePayments && retailer.kyc_status !== 'approved') {
+    // Unpaid Pay-now orders reserve stock until they are paid or lapse (48 h), so no shop may lock up a brand's
+    // inventory with checkouts it never pays: a few open at once, and until KYC approval also at most ₹50,000 in total.
+    if (terms === 'upfront' && !config.simulatePayments) {
+      const verified = retailer.kyc_status === 'approved';
       const unpaid = db
         .prepare("SELECT COUNT(DISTINCT checkout_ref) AS n, COALESCE(SUM(total_paise), 0) AS v FROM orders WHERE retailer_id = ? AND terms = 'upfront' AND payment_status = 'unpaid' AND status = 'placed'")
         .get(retailer.id);
-      if (unpaid.n >= RULES.unverifiedUnpaidCheckouts) {
-        throw new AppError(`You already have ${unpaid.n} unpaid Pay-now checkouts. Pay or cancel your earlier unpaid order first (once your shop is verified, this limit goes away).`);
+      if (unpaid.n >= (verified ? RULES.unpaidCheckouts : RULES.unverifiedUnpaidCheckouts)) {
+        throw new AppError(`You already have ${unpaid.n} unpaid Pay-now checkouts. Pay or cancel your earlier unpaid order first${verified ? '' : ' (once your shop is verified, you can keep more open)'}.`);
       }
-      if (unpaid.v + grandTotal > RULES.unverifiedUnpaidMaxPaise) {
+      if (!verified && unpaid.v + grandTotal > RULES.unverifiedUnpaidMaxPaise) {
         throw new AppError(`Until your shop is verified, unpaid Pay-now orders can total at most ${inr(RULES.unverifiedUnpaidMaxPaise)}${unpaid.v ? ` (${inr(unpaid.v)} is unpaid now)` : ''}. Pay or cancel your earlier unpaid order first, or order less.`);
       }
     }
@@ -158,7 +159,7 @@ export function checkout(db, retailerId, { terms, note, expectedTotal = null }) 
       audit(db, retailer.user_id, 'place', 'order', orderId, { terms, total: priced.total });
       orderIds.push(orderId);
     }
-    return { ref, orderIds, total: grandTotal, leftInCart: cart.groups.length - ready.length };
+    return { ref, orderIds, total: grandTotal, leftInCart: cart.groups.length - ready.length, held: Boolean(hold) };
   });
 }
 
