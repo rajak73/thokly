@@ -162,11 +162,12 @@ export function productCard(p, { ctx = null, showBrand = true, publicView = fals
         ${p.case_pack > 1 ? html`<span class="badge b-gray">Pack of ${p.case_pack}</span>` : ''}
         ${out ? html`<span class="badge b-red">Out of stock</span>` : ''}
       </div>
+      ${p.last_qty ? html`<small class="muted">Last order: ${p.last_qty} units</small>` : ''}
       ${
         buyable
           ? html`<form method="post" action="/cart/add" class="quickadd">
         ${csrf(ctx)}<input type="hidden" name="product_id" value="${p.id}"><input type="hidden" name="at" value="${at}-${p.id}">
-        ${packStepper(p, p.case_pack, `Quantity of ${p.name} (units)`)}
+        ${packStepper(p, p.last_qty, `Quantity of ${p.name} (units)`)}
         <button class="btn btn-primary btn-sm" type="submit" aria-label="Add ${p.name} to cart">Add</button>
       </form>`
           : ''

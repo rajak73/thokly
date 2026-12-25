@@ -403,6 +403,22 @@ export function trendingInCity(db, city, limit = 4) {
     .all(city, limit);
 }
 
+/** The shop's past products still on sale, most recently ordered first, with the quantity it ordered last time. */
+export function buyAgain(db, retailerId, limit = 8) {
+  return db
+    .prepare(
+      // SQLite takes the bare column (qty) from the row that holds MAX(o.id): the latest order of each product.
+      `SELECT ${CARD_SQL}, last.qty AS last_qty
+       FROM (SELECT oi.product_id, oi.qty, MAX(o.id) AS order_id FROM order_items oi JOIN orders o ON o.id = oi.order_id
+             WHERE o.retailer_id = ? AND o.status NOT IN ('declined','cancelled') GROUP BY oi.product_id) last
+       JOIN products p ON p.id = last.product_id
+       JOIN brands b ON b.id = p.brand_id
+       WHERE p.active = 1 AND b.status = 'approved'
+       ORDER BY last.order_id DESC, p.id LIMIT ?`,
+    )
+    .all(retailerId, limit);
+}
+
 // Small in-process TTL cache for expensive, non-personal aggregates (anonymous landing, category counts, trending).
 // Keyed per database handle, so separate databases (tests, tools) never see each other's values.
 const caches = new WeakMap();

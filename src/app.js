@@ -37,7 +37,7 @@ import {
   categoryCounts,
   liveStates,
   cached,
-  trendingInCity, privateImagePath } from './services/catalog.js';
+  trendingInCity, buyAgain, privateImagePath } from './services/catalog.js';
 import { addToCart, setCartQty, removeFromCart, getCart, cartQtys } from './services/cart.js';
 import {
   checkout,
@@ -382,6 +382,7 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
     const r = retailerOf(ctx);
     const filters = parseFilters(ctx.req.query);
     const result = listProducts(db, filters, { retailer: r });
+    const unfiltered = filters.page === 1 && !(filters.q || filters.category || filters.state || filters.maxMin || filters.minMargin || filters.direct || filters.instock || filters.mrp);
     return page(
       ctx,
       'Discover',
@@ -393,11 +394,9 @@ export function createApp(db, { demo = false, publicUrl = process.env.PUBLIC_URL
         counts: cached(db, 'category-counts', 60_000, () => categoryCounts(db)),
         states: cached(db, 'live-states', 5 * 60_000, () => liveStates(db)),
         credit: creditSummary(db, r.id),
-        // Only computed when shown (page 1, no filters), and cached per city.
-        trending:
-          filters.page === 1 && !(filters.q || filters.category || filters.state || filters.maxMin || filters.minMargin || filters.direct || filters.instock || filters.mrp)
-            ? cached(db, `trending:${String(r.city).toLowerCase()}`, 10 * 60_000, () => trendingInCity(db, r.city))
-            : [],
+        // Only computed when shown (page 1, no filters); trending is cached per city.
+        trending: unfiltered ? cached(db, `trending:${String(r.city).toLowerCase()}`, 10 * 60_000, () => trendingInCity(db, r.city)) : [],
+        again: unfiltered ? buyAgain(db, r.id) : [],
         query: ctx.req.query.toString(),
       }),
     );

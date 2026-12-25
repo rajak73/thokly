@@ -35,7 +35,7 @@ import { icon, CATEGORY_ICON } from './icons.js';
 
 const sel = (a, b) => (String(a) === String(b) ? html`selected` : '');
 
-export function discoverPage(ctx, { filters: f, result, counts, credit, trending, query, hasDirect = false, states = [], picks = [] }) {
+export function discoverPage(ctx, { filters: f, result, counts, credit, trending, query, hasDirect = false, states = [], picks = [], again = [] }) {
   const r = ctx.user.retailer;
   const active = Boolean(f.q || f.category || f.state || f.maxMin || f.minMargin || f.direct || f.instock || f.mrp);
   const qs = (patch) => {
@@ -91,6 +91,11 @@ export function discoverPage(ctx, { filters: f, result, counts, credit, trending
     ${CATEGORIES.filter((c) => counts[c.slug] || f.category === c.slug).map((c) => html`<a class="cat" href="${qs({ cat: c.slug })}" aria-current="${String(f.category === c.slug)}">${icon(CATEGORY_ICON[c.slug], { size: 16 })}${c.label}<small>${counts[c.slug] || 0}</small></a>`)}
   </nav>
 
+  ${
+    again.length
+      ? html`<div class="card mb-18"><div class="card-head"><h2>Buy again</h2><a href="/orders">Your orders ${icon('arrow-right', { size: 14 })}</a></div><div class="rail">${again.map((p) => productCard(p, { ctx, at: 'again' }))}</div></div>`
+      : ''
+  }
   ${
     picks.length
       ? html`<div class="picks mb-18">${picks.map(

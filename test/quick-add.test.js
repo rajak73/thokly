@@ -1,8 +1,11 @@
-// Quick add on product cards: case packs, back to the card, and what is already in the cart.
+// Quick add on product cards (case packs, back to the card, what is in the cart) and "Buy again" on Discover.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { clock } from '../src/lib/dates.js';
 import { freshDb, makeAdmin, makeBrand, makeProduct, makeRetailer, client, appFor } from './helpers.js';
+import { addToCart } from '../src/services/cart.js';
+import { checkout, cancelOrder } from '../src/services/orders.js';
+import { buyAgain } from '../src/services/catalog.js';
 
 let db, app, admin;
 beforeEach(() => {
@@ -55,4 +58,35 @@ test('quick add is not offered where the product page would refuse it', () => {
   const preview = cb.get(`/brands/${brand.brand.slug}`);
   assert.equal(preview.status, 200);
   assert.doesNotMatch(preview.body, /quickadd/, 'brands preview the page without the form');
+});
+
+test('Buy again: the shop’s past products, latest order first, prefilled with the last quantity', () => {
+  const brand = makeBrand(db, admin, { min: 1000 });
+  const [a, b, gone, dropped] = [1, 2, 3, 4].map(() => makeProduct(db, brand, { wholesale: 500, mrp: 1200, stock: 200 }));
+  const shop = makeRetailer(db, admin);
+  const order = (lines) => {
+    for (const [p, qty] of lines) addToCart(db, shop.retailer.id, p.id, qty);
+    return checkout(db, shop.retailer.id, { terms: 'net60' }).orderIds[0];
+  };
+  order([[a, 4], [dropped, 4]]);
+  clock.advanceDays(1);
+  order([[a, 8], [b, 6]]);
+  clock.advanceDays(1);
+  cancelOrder(db, shop.retailer, shop.id, order([[gone, 4]]));
+  db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(dropped.id);
+  assert.deepEqual(buyAgain(db, shop.retailer.id).map((p) => [p.id, p.last_qty]), [[a.id, 8], [b.id, 6]]);
+
+  const c = client(app);
+  c.login(shop.email);
+  const body = c.get('/shop').body;
+  assert.match(body, /<h2>Buy again<\/h2>/);
+  const tile = card(body, `again-${a.id}`);
+  assert.match(tile, /Last order: 8 units/);
+  assert.match(tile, /name="qty" value="8"/);
+  assert.match(tile, new RegExp(`name="at" value="again-${a.id}"`));
+  assert.equal(card(body, `again-${gone.id}`), '');
+  assert.doesNotMatch(c.get('/shop?q=product').body, /Buy again/, 'only on the plain Discover page');
+  const newShop = client(app);
+  newShop.login(makeRetailer(db, admin).email);
+  assert.doesNotMatch(newShop.get('/shop').body, /Buy again/);
 });
