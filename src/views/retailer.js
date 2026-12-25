@@ -601,7 +601,7 @@ function returnSection(ctx, o, el) {
       <p>${items.map((i) => `${i.qty} × ${i.name}`).join(', ')} · ${inr(o.ret.amount_paise)}${credited}</p>${step}
       <p class="muted m0">Reason: ${o.ret.reason}${o.ret.admin_note ? html`<br>Thokly: ${o.ret.admin_note}` : ''}</p></div>`;
   }
-  if (!o.is_first_order) return '';
+  if (!o.isFirstLive) return '';
   if (!el.ok) return o.status === 'delivered' ? html`<div class="card muted">${el.why}</div>` : '';
   const p = posted(ctx, `/orders/${o.id}/return`);
   return html`<details class="card" ${p ? html`open` : ''}><summary><strong>Return unsold items for free</strong> <small>(until ${fmtDate(el.deadline)})</small></summary>
