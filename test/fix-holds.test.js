@@ -6,6 +6,7 @@ import { config } from '../src/config.js';
 import { clock } from '../src/lib/dates.js';
 import { freshDb, makeAdmin, makeBrand, makeProduct, makeRetailer, client, appFor } from './helpers.js';
 import { addToCart } from '../src/services/cart.js';
+import { checkout, cancelOrder, acceptOrder, shipOrder, markDelivered } from '../src/services/orders.js';
 
 let db, app, admin;
 beforeEach(() => {
@@ -31,4 +32,25 @@ test('a Net 60 checkout held for shop verification says so instead of "Brands ha
   assert.match(held, /It is on hold until we verify your shop/);
   assert.doesNotMatch(held, /Brands have been notified/);
   assert.match(placeNet60(makeRetailer(db, admin)), /Brands have been notified/);
+});
+
+test('the free-return form shows on an order that became the first live one after an earlier order was cancelled', () => {
+  const brand = makeBrand(db, admin, { min: 1000 });
+  const p = makeProduct(db, brand, { wholesale: 500, mrp: 1200, stock: 100 });
+  const shop = makeRetailer(db, admin);
+  addToCart(db, shop.retailer.id, p.id, 4);
+  const first = checkout(db, shop.retailer.id, { terms: 'net60' }).orderIds[0];
+  addToCart(db, shop.retailer.id, p.id, 4);
+  const second = checkout(db, shop.retailer.id, { terms: 'net60' }).orderIds[0];
+  assert.equal(db.prepare('SELECT is_first_order FROM orders WHERE id = ?').get(second).is_first_order, 0);
+  cancelOrder(db, shop.retailer, shop.id, first);
+  acceptOrder(db, brand.brand, brand.id, second);
+  shipOrder(db, brand.brand, brand.id, second, { courier: 'DTDC', tracking: 'DTDC5501' });
+  markDelivered(db, { by: 'retailer', ownerId: shop.retailer.id }, second);
+  const c = client(app);
+  c.login(shop.email);
+  assert.match(c.get(`/orders/${second}`).body, /Return unsold items for free/);
+  const item = db.prepare('SELECT id FROM order_items WHERE order_id = ?').get(second);
+  assert.equal(c.post(`/orders/${second}/return`, { [`qty_${item.id}`]: '2', reason: 'Did not sell in my store' }, { csrfFrom: `/orders/${second}` }).status, 303);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM returns WHERE order_id = ?').get(second).n, 1);
 });
