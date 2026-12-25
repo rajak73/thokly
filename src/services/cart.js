@@ -53,8 +53,9 @@ export function removeFromCart(db, retailerId, productId) {
   db.prepare('DELETE FROM cart_items WHERE retailer_id = ? AND product_id = ?').run(retailerId, Number(productId) || 0);
 }
 
-export function cartCount(db, retailerId) {
-  return db.prepare('SELECT COUNT(*) AS n FROM cart_items WHERE retailer_id = ?').get(retailerId).n;
+/** Units in the shop's cart, by product id. */
+export function cartQtys(db, retailerId) {
+  return new Map(db.prepare('SELECT product_id, qty FROM cart_items WHERE retailer_id = ?').all(retailerId).map((r) => [r.product_id, r.qty]));
 }
 
 /**
