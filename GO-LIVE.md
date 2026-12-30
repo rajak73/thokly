@@ -7,7 +7,7 @@ Everything is built and tested. To go live you need three things, then about 20 
 | What | Where to get it |
 |---|---|
 | **A domain** (e.g. thokly.in) | Any registrar (GoDaddy, Hostinger, Namecheap…) |
-| **A server**: Ubuntu 24.04, 1–2 GB RAM, India region | DigitalOcean (Bangalore), AWS Lightsail (Mumbai), Hostinger VPS… about ₹500–1,000/month |
+| **A server**: Ubuntu 22.04 or 24.04, 1–2 GB RAM, India region | DigitalOcean (Bangalore), AWS Lightsail (Mumbai), Hostinger VPS… about ₹500–1,000/month |
 | **Your details** for the form below | Company GST certificate, bank account, UPI ID |
 
 Then:

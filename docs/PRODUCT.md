@@ -155,8 +155,8 @@ Inputs: approved retailers, first-order conversion, reorder rate within 90 days,
 ## 10. Roadmap after v1
 
 1. Razorpay/Cashfree UPI collection and RazorpayX payouts; a virtual account per retailer.
-2. WhatsApp notifications (order placed, shipped, payment due in 7 days).
-3. Product image upload and bulk CSV catalogue import.
+2. **Done:** WhatsApp notifications. Every in-app notification (new order, shipped, payment due, payout) is also sent on WhatsApp to users who opt in, through a queue with retries and a webhook to your Gupshup/Interakt/Meta relay (`THOKLY_WA_PROVIDER=webhook`).
+3. **Done:** product image upload and bulk CSV catalogue import. Brands upload a product photo (JPG, PNG or WebP) and import up to 500 products from a CSV, with a downloadable template (`/brand/products/import`).
 4. Shiprocket/Delhivery integration for labels, tracking and auto-delivery.
 5. GST e-invoice (IRN) and e-way bill API integration.
 6. Hindi and regional-language UI.
