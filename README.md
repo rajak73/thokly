@@ -12,7 +12,7 @@ Requires Node.js 22.16+ (tested on 22.16 and 22.23; 22.16 is the first Node 22 w
 
 ```bash
 npm run demo     # seeds data/demo.db with demo data and starts in DEMO mode (payments simulated)
-npm test         # 190 unit, flow, HTTP, security, compliance and upload tests (about 3 minutes)
+npm test         # unit, flow, HTTP, security, compliance and upload tests
 ```
 
 Production: follow **docs/LAUNCH.md** (server setup, `/etc/thokly.env` from `deploy/thokly.env.example`, systemd, Caddy, backups). In short:
@@ -41,17 +41,19 @@ Environment variables:
 | `PORT`, `HOST` | Listen address (default `127.0.0.1:3000`) |
 | `THOKLY_DB`, `THOKLY_UPLOADS` | SQLite file and product-photo folder |
 | `PUBLIC_URL` | Canonical URL (invite, password-reset and WhatsApp links, Origin checks; links are never built from the request's Host header). An `https://` URL also turns on Secure/`__Host-` cookies and HSTS |
+| `SECURE_COOKIES=1` | Force Secure/`__Host-` cookies and HSTS without an `https://` `PUBLIC_URL` (default: off) |
 | `TRUST_PROXY=1` | Behind a reverse proxy: use X-Forwarded-For/Host |
 | `THOKLY_DEMO=1` | Demo mode: demo logins on the landing page, simulated payments |
 | `THOKLY_SIMULATE_PAYMENTS=0/1` | Override payment simulation |
 | `THOKLY_PAY_UPI`, `THOKLY_PAY_ACCOUNT_NAME`, `THOKLY_PAY_ACCOUNT_NO`, `THOKLY_PAY_IFSC` | Where shops pay in production mode |
 | `THOKLY_SUPPORT_WA`, `THOKLY_SUPPORT_EMAIL` | Support contacts shown everywhere |
-| `THOKLY_WA_PROVIDER` (`off`/`webhook`; `log` for development), `THOKLY_WA_WEBHOOK`, `THOKLY_WA_TOKEN` | WhatsApp delivery (webhook to your Gupshup/Interakt/Meta relay) |
+| `THOKLY_WA_PROVIDER` (`off`/`webhook`; `log` for development), `THOKLY_WA_WEBHOOK`, `THOKLY_WA_TOKEN` | WhatsApp delivery (webhook to your Gupshup/Interakt/Meta relay). The default is `log`, which only prints messages to the server log; a non-demo server refuses to start with it, so set `off` or `webhook` |
 | `THOKLY_LEGAL_NAME`, `THOKLY_ADDRESS`, `THOKLY_GSTIN`, `THOKLY_STATE_CODE`, `THOKLY_COMMISSION_SAC`, `THOKLY_JURISDICTION` | Company details on legal pages and commission invoices |
 | `THOKLY_GRIEVANCE_NAME`, `THOKLY_GRIEVANCE_EMAIL`, `THOKLY_GRIEVANCE_PHONE` | Grievance officer (DPDP / IT Rules) |
 | `THOKLY_NET60` (`on`/`off`) | Net 60 credit; `off` sells Pay now only and removes credit promises from every page |
 | `THOKLY_TERMS_VERSION` | Terms version recorded with each sign-up; change it when the Terms change (on a server set up with `deploy/setup.sh`: `TERMS_VERSION` in `launch-values.env`, then run the setup again) |
 | `THOKLY_BACKUP_DIR` | Where `npm run backup` writes (default `data/backups`) |
+| `THOKLY_RELEASE_DIR` | Where `npm run release` writes the upload tarball (default `release`) |
 | `THOKLY_EMAIL_PROVIDER` (`off`/`resend`/`webhook`), `THOKLY_EMAIL_KEY`, `THOKLY_EMAIL_FROM`, `THOKLY_EMAIL_WEBHOOK` | Self-service password-reset emails |
 | `THOKLY_SECRET` | Optional. Pins the "known device" login cookie secret so restarts don't reset it (random per process when unset). Generate with `openssl rand -base64 32` |
 | `THOKLY_ALLOW_INCOMPLETE_CONFIG=1` | Start without the full production settings (private trials only) |
@@ -62,20 +64,32 @@ Environment variables:
 src/
   config.js          business rules (commission, TCS/TDS, Net 60, credit, returns, GST slabs)
   db.js              SQLite schema + transaction helper
+  seed.js            demo data (brands, shops, orders in every state)
   lib/money.js       paise arithmetic, GST (CGST/SGST vs IGST), payout deductions, margin
   lib/gstin.js       GSTIN checksum + state codes, Udyam format
   lib/dates.js       IST display, Indian financial year, test clock
   lib/auth.js        scrypt passwords, hashed sessions, login throttling
   lib/html.js        auto-escaping templates
-  services/          accounts, catalog (FTS5 search), cart, orders, credit, collections, ledger (credit notes,
-                     refunds), returns, issues, commission, reports, admin (jobs, metrics, payouts)
+  lib/csv.js         CSV export with a spreadsheet formula-injection guard
+  lib/csvparse.js    CSV parser (bulk product import)
+  lib/multipart.js   multipart/form-data parser (photo and CSV uploads)
+  lib/einvoice.js    reads pasted e-invoice (IRP) data and checks its signed QR code
+  lib/qr.js          QR code encoder (UPI and e-invoice QR codes)
+  lib/ratelimit.js   token-bucket rate limits, IPv6 grouped by /64
+  services/          accounts, catalog (FTS5 search, photos, CSV import), cart, orders, credit, collections,
+                     ledger (credit notes, refunds), returns, issues, claims ("I've paid"), references (bank UTRs),
+                     commission, reports, picks (curated collections), outbox (WhatsApp and email delivery),
+                     admin (jobs, metrics, payouts), errors
   views/             server-rendered pages (retailer, brand, admin, invoice)
   app.js             router, sessions, CSRF, role guards, flash messages
   server.js          node:http adapter, static files, hourly housekeeping
 public/              styles.css (mobile-first), app.js (progressive enhancement only)
-scripts/             seed.js, snapshots.js (render pages to HTML for review)
+scripts/             seed.js, snapshots.js (render pages to HTML for review), create-admin.js, backup.js,
+                     launch-env.js (go-live form → settings; `npm run preflight`), release.js (`npm run release`)
 test/                money, flows (full order lifecycle), ledger (credits, refunds, statement), compliance (GST),
                      search, http (auth, CSRF, IDOR, XSS) and more: `npm test`
+deploy/              setup.sh, update.sh, restore.sh, systemd unit, Caddyfile, backup cron, settings templates
+docs/                PRODUCT.md (product spec), LAUNCH.md (deployment background and ops)
 ```
 
 ### Money rules (defaults)
