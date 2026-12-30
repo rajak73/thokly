@@ -8,6 +8,7 @@ import { posted, pv } from './posted.js';
 import {
   csrf,
   productCard,
+  packStepper,
   brandCard,
 
   productVisual,
@@ -34,7 +35,7 @@ import { icon, CATEGORY_ICON } from './icons.js';
 
 const sel = (a, b) => (String(a) === String(b) ? html`selected` : '');
 
-export function discoverPage(ctx, { filters: f, result, counts, credit, trending, query, hasDirect = false, states = [], picks = [] }) {
+export function discoverPage(ctx, { filters: f, result, counts, credit, trending, query, hasDirect = false, states = [], picks = [], again = [] }) {
   const r = ctx.user.retailer;
   const active = Boolean(f.q || f.category || f.state || f.maxMin || f.minMargin || f.direct || f.instock || f.mrp);
   const qs = (patch) => {
@@ -91,6 +92,11 @@ export function discoverPage(ctx, { filters: f, result, counts, credit, trending
   </nav>
 
   ${
+    again.length
+      ? html`<div class="card mb-18"><div class="card-head"><h2>Buy again</h2><a href="/orders">Your orders ${icon('arrow-right', { size: 14 })}</a></div><div class="rail">${again.map((p) => productCard(p, { ctx, at: 'again' }))}</div></div>`
+      : ''
+  }
+  ${
     picks.length
       ? html`<div class="picks mb-18">${picks.map(
           (k) => html`<a class="pick" href="/picks/${k.slug}"><span class="pick-icon">${icon(k.arrive_by ? 'calendar' : 'sparkles', { size: 20 })}</span><strong>${k.title}</strong><small>${k.product_count} product${k.product_count === 1 ? '' : 's'}${k.arrive_by ? ` · in store by ${fmtDate(k.arrive_by)}` : ''}</small></a>`,
@@ -99,7 +105,7 @@ export function discoverPage(ctx, { filters: f, result, counts, credit, trending
   }
   ${
     trending.length && !active && f.page === 1
-      ? html`<div class="card mb-18"><div class="card-head"><h2>Trending with shops in ${r.city}</h2></div><div class="products">${trending.map((p) => productCard(p))}</div></div>`
+      ? html`<div class="card mb-18"><div class="card-head"><h2>Trending with shops in ${r.city}</h2></div><div class="products">${trending.map((p) => productCard(p, { ctx, at: 'trend' }))}</div></div>`
       : ''
   }
 
@@ -156,7 +162,7 @@ export function discoverPage(ctx, { filters: f, result, counts, credit, trending
       </div>
       ${
         result.rows.length
-          ? html`<div class="products">${result.rows.map((p) => productCard(p))}</div>`
+          ? html`<div class="products">${result.rows.map((p) => productCard(p, { ctx }))}</div>`
           : html`<div class="card">${emptyState(
               '🔍',
               'No products match',
@@ -216,7 +222,7 @@ export function brandPage(ctx, { brand: b, products, isFirstOrder, isDirect, inv
   </div>
   ${b.story ? html`<div class="card mb-18"><h2 class="h3">Our story</h2><p class="prewrap m0">${b.story}</p></div>` : ''}
   <h2>${pager.total || products.length} product${(pager.total || products.length) === 1 ? '' : 's'}</h2>
-  ${products.length ? html`<div class="products">${products.map((p) => productCard(p, { showBrand: false }))}</div>` : emptyState('📦', 'No products yet', 'This brand is adding its catalogue.')}
+  ${products.length ? html`<div class="products">${products.map((p) => productCard(p, { ctx, showBrand: false }))}</div>` : emptyState('📦', 'No products yet', 'This brand is adding its catalogue.')}
   ${pagination(`/brands/${b.slug}`, '', pager.page, pager.pages)}`;
 }
 
@@ -225,7 +231,6 @@ export function productPage(ctx, { p, inCart, isFirstOrder, isDirect = false, in
   const blocked = p.brand_scheme === 'composition' && interState;
   const landed = landedUnitPaise(p.wholesale_paise, p.gst_rate_bp);
   const out = p.stock < p.case_pack;
-  const maxQty = Math.floor(p.stock / p.case_pack) * p.case_pack;
   return html`
   <a class="backlink" href="/brands/${p.brand_slug}">${icon('arrow-left', { size: 15 })} ${p.brand_name}</a>
   <div class="pdp">
@@ -259,11 +264,7 @@ export function productPage(ctx, { p, inCart, isFirstOrder, isDirect = false, in
           : html`<div class="buybox"><form method="post" action="/cart/add" class="btn-row">
           ${csrf(ctx)}
           <input type="hidden" name="product_id" value="${p.id}">
-          <div class="qty" data-step="${p.case_pack}" data-max="${maxQty}">
-            <button type="button" data-delta="-1" aria-label="Fewer">−</button>
-            <input type="number" name="qty" value="${p.case_pack}" min="${p.case_pack}" step="${p.case_pack}" max="${maxQty}" aria-label="Quantity (units)">
-            <button type="button" data-delta="1" aria-label="More">+</button>
-          </div>
+          ${packStepper(p)}
           <button class="btn btn-primary" type="submit">Add to cart</button>
         </form></div>
         <p class="muted mt-8">${p.stock} units in stock · brand minimum ${inr(p.min_order_paise)} · dispatch in ${p.lead_time_days} days</p>`
@@ -284,7 +285,7 @@ export function productPage(ctx, { p, inCart, isFirstOrder, isDirect = false, in
         </dl></details>
     </div>
   </div>
-  ${more.length ? html`<h2 class="mt-28">More from ${p.brand_name}</h2><div class="products">${more.map((m) => productCard(m, { showBrand: false }))}</div>` : ''}`;
+  ${more.length ? html`<h2 class="mt-28">More from ${p.brand_name}</h2><div class="products">${more.map((m) => productCard(m, { ctx, showBrand: false }))}</div>` : ''}`;
 }
 
 export function cartPage(ctx, { cart, credit, retailer }) {
@@ -803,7 +804,7 @@ export function pickPage(ctx, { pick: k, products }) {
   return html`
   ${ctx.user?.role === 'admin' ? html`<a class="backlink" href="/admin/picks">${icon('arrow-left', { size: 15 })} Discover picks</a>` : ctx.user?.role === 'brand' ? html`<a class="backlink" href="/brand">${icon('arrow-left', { size: 15 })} Dashboard</a>` : html`<a class="backlink" href="/shop">${icon('arrow-left', { size: 15 })} Discover</a>`}
   <div class="page-head"><div><h1>${k.title}</h1><p>${k.description}</p></div>${k.arrive_by ? html`<span class="badge b-accent">Order early: in store by ${fmtDate(k.arrive_by)}</span>` : ''}</div>
-  ${products.length ? html`<div class="products">${products.map((p) => productCard(p))}</div>` : html`<div class="card">${emptyState('🎁', 'Coming soon', 'Products for this pick are being added.')}</div>`}`;
+  ${products.length ? html`<div class="products">${products.map((p) => productCard(p, { ctx }))}</div>` : html`<div class="card">${emptyState('🎁', 'Coming soon', 'Products for this pick are being added.')}</div>`}`;
 }
 
 /** Thumbnails of a problem report's photos (served only to the shop, the brand and ops). */
