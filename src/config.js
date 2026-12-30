@@ -89,7 +89,9 @@ export const RULES = Object.freeze({
   issueWindowHours: 72, // shops can report damaged/short/wrong items this long after delivery; payouts wait for it
   notReceivedAfterDays: 7, // "not received" can be reported this long after dispatch // after a return is rejected, extra days to pay before the order counts as overdue
   reminderDaysBefore: 7,
-  // A shop not yet KYC-approved may hold only this much unpaid Pay-now stock at once (stops one free account locking a brand's inventory).
+  // Unpaid Pay-now checkouts a shop may keep open at once (each reserves stock until paid or cancelled at 48 h);
+  // a shop not yet KYC-approved gets fewer, and a value cap too (stops one free account locking a brand's inventory).
+  unpaidCheckouts: 5,
   unverifiedUnpaidCheckouts: 2,
   unverifiedUnpaidMaxPaise: 50_000_00,
 
